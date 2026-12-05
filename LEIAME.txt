@@ -1,0 +1,4 @@
+1) Crie um repositório no GitHub (branch main) e envie TODO o conteúdo desta pasta (inclusive .github).
+2) Aba Actions > Build APK > Run workflow (ou apenas faça o push).
+3) Ao terminar (~10 min), baixe o artefato "anotador-yolo-apk" (app-debug.apk) e instale no celular.
+Local: precisa de Node 20, JDK 17 e Android SDK -> bash scripts/setup.sh && cd android && ./gradlew assembleDebug

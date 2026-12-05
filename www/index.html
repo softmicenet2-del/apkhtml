@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Anotador YOLO</title>
+<style>
+:root{--bg:#0a0e27;--card:#151b3d;--inp:#1e2749;--ac:#00ff88;--tx:#e0e0e0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:14px system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+#app{display:flex;flex-direction:column;height:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#top{display:flex;gap:6px;padding:6px;background:var(--card)}
+#top select{flex:1;min-width:0;background:var(--inp);color:var(--tx);border:0;border-radius:8px;padding:0 8px;font-size:14px}
+button,input{font:inherit}
+.b{background:var(--inp);color:var(--tx);border:0;border-radius:10px;min-height:48px;min-width:48px;font-weight:700;font-size:15px;padding:0 10px}
+.b:active{filter:brightness(1.5)}
+.ac{background:var(--ac);color:#000}.rd{background:#c0392b}.bl{background:#2563eb}.or{background:#e67e22}
+#info{padding:4px 8px;color:var(--ac);font:12px monospace;background:#1a2235;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wrap{flex:1;min-height:0;background:#000;position:relative;overflow:hidden}
+#cv{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none}
+#bot{background:var(--card);padding:6px;display:flex;flex-direction:column;gap:6px}
+.r{display:flex;gap:6px;align-items:center}.r>.b{flex:1}
+input[type=range]{width:100%;height:34px;accent-color:var(--ac)}
+input[type=number],input[type=text]{background:var(--inp);color:var(--tx);border:0;border-radius:8px;height:48px;padding:0 8px;width:100%}
+#fr{width:84px;text-align:center}#fps{width:64px;text-align:center}
+.cls{border:3px solid transparent}.cls.on{border-color:#fff}
+#dr{position:fixed;top:0;right:0;bottom:0;width:min(88vw,380px);background:var(--card);transform:translateX(105%);transition:.2s;z-index:5;padding:calc(10px + env(safe-area-inset-top)) 10px 10px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+#dr.open{transform:none}
+#bl div{padding:12px;border-radius:8px;background:var(--inp);margin-bottom:4px;font:13px monospace}
+#bl div.s{outline:2px solid var(--ac)}
+#st{font-size:13px;color:var(--ac)}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#000c;color:#fff;padding:10px 16px;border-radius:20px;z-index:9;opacity:0;transition:.3s;pointer-events:none;max-width:90vw;text-align:center}
+#ov{position:fixed;inset:0;background:#000d;z-index:10;display:none;align-items:center;justify-content:center;font-size:18px;color:var(--ac)}
+#v{display:none}
+#dr>*{flex-shrink:0}
+.r>*{min-width:0}.r>.b{flex:1 1 0;min-width:0;padding:0 2px;font-size:14px}
+#fr{width:70px;flex:none}#fps{width:80px;flex:none}
+#dr .b{width:100%}#dr .r .b{width:auto}
+#bl{flex-shrink:0}
+</style></head><body>
+<div id="app">
+ <div id="top"><button class="b" id="mn">☰</button><select id="ms"></select><button class="b" id="fit">⤢</button></div>
+ <div id="info">Abra ☰ e adicione mídias</div>
+ <div id="wrap"><canvas id="cv"></canvas></div>
+ <div id="bot">
+  <input type="range" id="tl" min="0" max="0" value="0">
+  <div class="r"><button class="b ac" id="pa">⏮A</button><button class="b" id="p10">−10</button><button class="b" id="pv">◀</button><button class="b ac" id="pp">▶</button><button class="b" id="nx">▶▶</button><button class="b" id="n10">+10</button><button class="b ac" id="na">A⏭</button></div>
+  <div class="r"><button class="b cls on" id="c0" style="background:#ff4444">TR</button><button class="b cls" id="c1" style="background:#4466ff">CT</button><button class="b" id="un">↩</button><button class="b rd" id="dl">🗑</button><button class="b" id="sp">1.0x</button><input type="number" id="fr" inputmode="numeric"></div>
+ </div>
+</div>
+<video id="v" playsinline muted preload="auto"></video>
+<div id="dr">
+ <button class="b" id="cl">✕ Fechar</button>
+ <input type="text" id="pn" value="meu_dataset_2class" placeholder="Nome do projeto">
+ <button class="b ac" id="am">➕ Adicionar mídia (vídeo/imagem)</button>
+ <button class="b bl" id="lp">📂 Carregar projeto (.json)</button>
+ <button class="b" id="sv" style="background:#4CAF50">💾 Salvar annotations.json</button>
+ <button class="b or" id="ex">📦 Exportar dataset YOLO (.zip)</button>
+ <div style="background:var(--inp);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px"><b>⬇️ Baixar vídeo do YouTube (só no APK)</b><input type="text" id="yu" placeholder="Cole a URL do YouTube"><div class="r"><select id="yq" style="flex:1;height:48px;background:var(--card);color:var(--tx);border:0;border-radius:8px"><option value="720">720p</option><option value="1080" selected>1080p</option><option value="1440">1440p</option><option value="2160">2160p (4K)</option></select><button class="b ac" id="yd">Baixar</button></div><span id="ys" style="font-size:12px"></span></div>
+ <div class="r"><span>FPS do vídeo:</span><input type="number" id="fps" value="30"></div>
+ <div id="st"></div>
+ <button class="b" id="cf" style="background:#ff8844">🧹 Limpar frame</button>
+ <div id="bl"></div>
+ <div style="font-size:12px;color:#888">1 dedo: desenha box · 2 dedos: zoom/mover · toque no box: seleciona · A = frame anotado</div>
+</div>
+<div id="toast"></div><div id="ov"><span id="msg"></span></div>
+<input type="file" id="fm" accept="video/*,image/*" multiple hidden>
+<input type="file" id="fj" accept=".json,application/json" hidden>
+<script>
+const $=s=>document.querySelector(s),CL={0:'TR',1:'CT'},COL={0:'#ff4444',1:'#4466ff'};
+let P={name:'meu_dataset_2class',media:{},ann:{}},F={},cur=null,cf=0,total=1,fps=30,cls=0,sel=-1,playing=false,spd=1,W=0,H=0,view={s:1,ox:0,oy:0},tmp=null,undo=[],img=null,tm;
+const v=$('#v'),cv=$('#cv'),ctx=cv.getContext('2d'),SPD=[.5,1,1.5,2,5];
+const fmt=s=>[s/3600,s%3600/60,s%60].map(x=>String(Math.floor(x)).padStart(2,'0')).join(':');
+function toast(t){const e=$('#toast');e.textContent=t;e.style.opacity=1;clearTimeout(e.t);e.t=setTimeout(()=>e.style.opacity=0,2200)}
+const isV=()=>cur&&P.media[cur]&&P.media[cur].type=='video';
+const src=()=>isV()?v:img;
+const boxes=()=>((P.ann[cur]||{})[cf])||[];
+/* ---------- canvas ---------- */
+function resize(){const r=$('#wrap').getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;fit()}
+function fit(){if(!W)return render();const r=cv.getBoundingClientRect(),s=Math.min(r.width/W,r.height/H);view={s,ox:(r.width-W*s)/2,oy:(r.height-H*s)/2};render()}
+function drawBox(b,on,lw){const k=view.s,c=COL[b.class];ctx.strokeStyle=c;ctx.lineWidth=on?lw*2:lw;ctx.strokeRect(b.x,b.y,b.w,b.h);const t=CL[b.class],tw=ctx.measureText(t).width+8/k,th=17/k;ctx.fillStyle=c;ctx.fillRect(b.x,b.y-th,tw,th);ctx.fillStyle='#000';ctx.fillText(t,b.x+4/k,b.y-4/k)}
+function render(){const d=devicePixelRatio||1;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);const S=src();if(!S||!W)return;
+ ctx.setTransform(d*view.s,0,0,d*view.s,d*view.ox,d*view.oy);ctx.imageSmoothingQuality='high';ctx.drawImage(S,0,0,W,H);
+ ctx.font=`bold ${13/view.s}px sans-serif`;const lw=2/view.s;boxes().forEach((b,i)=>drawBox(b,i==sel,lw));if(tmp)drawBox(tmp,true,lw)}
+/* ---------- toque ---------- */
+const ptr=new Map();let g=null,dr=null;
+const pos=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+const toI=p=>({x:Math.max(0,Math.min(W,(p.x-view.ox)/view.s)),y:Math.max(0,Math.min(H,(p.y-view.oy)/view.s))});
+cv.onpointerdown=e=>{if(!W)return;cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,pos(e));pause();
+ if(ptr.size==2){dr=null;tmp=null;const[a,b]=[...ptr.values()];g={d:Math.hypot(a.x-b.x,a.y-b.y)||1,m:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},v:{...view}}}
+ else if(ptr.size==1)dr={p:pos(e),mv:false}};
+cv.onpointermove=e=>{if(!ptr.has(e.pointerId))return;ptr.set(e.pointerId,pos(e));
+ if(ptr.size==2&&g){const[a,b]=[...ptr.values()],d=Math.hypot(a.x-b.x,a.y-b.y),m={x:(a.x+b.x)/2,y:(a.y+b.y)/2},s=g.v.s*Math.max(.3,Math.min(40,d/g.d)),ix=(g.m.x-g.v.ox)/g.v.s,iy=(g.m.y-g.v.oy)/g.v.s;view={s,ox:m.x-ix*s,oy:m.y-iy*s};render()}
+ else if(dr){const p=pos(e);if(!dr.mv&&Math.hypot(p.x-dr.p.x,p.y-dr.p.y)>8)dr.mv=true;
+  if(dr.mv){const a=toI(dr.p),b=toI(p);tmp={class:cls,x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(a.x-b.x),h:Math.abs(a.y-b.y)};render()}}};
+cv.onpointerup=cv.onpointercancel=e=>{ptr.delete(e.pointerId);if(ptr.size<2)g=null;
+ if(ptr.size==0){const d=dr;dr=null;if(d&&e.type=='pointerup'){if(d.mv&&tmp)addBox(tmp);else if(!d.mv)pick(toI(pos(e)))}tmp=null;render()}};
+function pick(p){const b=boxes();sel=-1;for(let i=b.length-1;i>=0;i--)if(p.x>=b[i].x&&p.x<=b[i].x+b[i].w&&p.y>=b[i].y&&p.y<=b[i].y+b[i].h){sel=i;break}ui()}
+function check(b){try{const c=document.createElement('canvas');c.width=c.height=16;const x=c.getContext('2d');x.drawImage(src(),b.x,b.y,b.w,b.h,0,0,16,16);const d=x.getImageData(0,0,16,16).data;let s=0;for(let i=0;i<d.length;i+=4)s+=.299*d[i]+.587*d[i+1]+.114*d[i+2];s/=256;const r=b.w/b.h;
+ if(b.x<=1||b.y<=1||b.x+b.w>=W-2||b.y+b.h>=H-2)return'Inimigo cortado na borda.';
+ if(r<.4||r>2.5)return`Box distorcido (ratio ${r.toFixed(1)}).`;
+ if(s<50)return`Região muito escura (${s|0}).`;if(s>220)return`Região muito clara (${s|0}).`}catch(e){}return''}
+function addBox(t){const b={class:t.class,x:Math.round(t.x),y:Math.round(t.y),w:Math.round(t.w),h:Math.round(t.h)};if(b.w<10||b.h<10)return;
+ const w=check(b);if(w&&!confirm('⚠️ '+w+'\nSalvar mesmo assim?'))return;
+ ((P.ann[cur]??={})[cf]??=[]).push(b);undo.push({n:cur,f:cf,b});sel=boxes().length-1;dirty();ui()}
+function del(){const b=boxes();if(sel<0||!b[sel])return toast('Toque em um box para selecionar');b.splice(sel,1);if(!b.length)delete P.ann[cur][cf];sel=-1;dirty();ui();render()}
+$('#dl').onclick=del;
+$('#un').onclick=()=>{const u=undo.pop();if(!u)return toast('Nada a desfazer');const a=(P.ann[u.n]||{})[u.f]||[],i=a.indexOf(u.b);if(i>=0)a.splice(i,1);if(!a.length&&P.ann[u.n])delete P.ann[u.n][u.f];sel=-1;dirty();ui();render()};
+$('#cf').onclick=()=>{if(boxes().length&&confirm('Deletar todos os boxes deste frame?')){delete P.ann[cur][cf];sel=-1;dirty();ui();render()}};
+/* ---------- classes ---------- */
+function setCls(c){cls=c;$('#c0').classList.toggle('on',!c);$('#c1').classList.toggle('on',!!c)}
+$('#c0').onclick=()=>setCls(0);$('#c1').onclick=()=>setCls(1);
+/* ---------- mídia ---------- */
+function refresh(){const s=$('#ms');s.innerHTML='';for(const n in P.media){const o=document.createElement('option');o.value=n;o.textContent=(F[n]?'':'⚠ ')+n;s.appendChild(o)}if(cur)s.value=cur}
+async function open(n){pause();cur=n;sel=-1;undo=[];refresh();const m=P.media[n],f=F[n];
+ if(!f){W=0;ui();render();return toast('Arquivo ausente. Adicione "'+n+'" para relinkar')}
+ const u=f.u||(f.u=URL.createObjectURL(f.f));fps=m.fps||30;$('#fps').value=fps;
+ try{if(m.type=='video'){await new Promise((ok,er)=>{v.onloadeddata=ok;v.onerror=er;v.src=u});W=v.videoWidth;H=v.videoHeight;total=Math.max(1,Math.floor(v.duration*fps))}
+ else{img=await new Promise((ok,er)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=er;i.src=u});W=img.naturalWidth;H=img.naturalHeight;total=1}}
+ catch(e){W=0;return toast('Não foi possível abrir a mídia')}
+ cf=0;$('#tl').max=Math.max(0,total-1);fit();ui()}
+$('#ms').onchange=e=>open(e.target.value);
+$('#am').onclick=()=>$('#fm').click();
+$('#fm').onchange=async e=>{let last=null;for(const f of e.target.files){const n=f.name,t=f.type.startsWith('image')?'image':'video';F[n]={f};if(!P.media[n])P.media[n]={type:t,fps:30};P.ann[n]??={};last=n}
+ e.target.value='';if(last){$('#dr').classList.remove('open');await open(last)}};
+v.onseeked=render;v.onloadeddata=render;
+/* ---------- player ---------- */
+function ui(){const b=boxes();$('#info').textContent=cur?`${cur} · ${W}x${H} · f${cf}/${total-1} · ${fmt(cf/fps)} · ${b.length} box`:'Abra ☰ e adicione mídias';
+ $('#tl').value=cf;$('#fr').value=cf;
+ $('#bl').innerHTML=b.map((q,i)=>`<div class="${i==sel?'s':''}" data-i="${i}">#${i+1} ${CL[q.class]} [${q.x},${q.y} ${q.w}x${q.h}]</div>`).join('');
+ const c={0:0,1:0};let fr=0;for(const f of Object.values(P.ann))for(const a of Object.values(f)){if(a.length)fr++;a.forEach(q=>c[q.class]++)}
+ $('#st').textContent=`TR ${c[0]} · CT ${c[1]} · Total ${c[0]+c[1]} · Frames anotados ${fr}`}
+$('#bl').onclick=e=>{const i=e.target.dataset.i;if(i!=null){sel=+i;ui();render()}};
+function go(n){if(!cur||!W)return;pause();n=Math.max(0,Math.min(total-1,Math.round(n)));cf=n;sel=-1;if(isV())v.currentTime=(n+.5)/fps;ui();render()}
+function play(){if(!isV()||!W)return;playing=!playing;$('#pp').textContent=playing?'⏸':'▶';if(playing){v.playbackRate=spd;v.play();loop()}else v.pause()}
+function pause(){if(playing)play()}
+function loop(){if(!playing)return;const n=Math.min(total-1,Math.floor(v.currentTime*fps+1e-6));if(n!=cf){cf=n;sel=-1;ui()}render();if(v.ended){pause();return}requestAnimationFrame(loop)}
+$('#pp').onclick=play;$('#pv').onclick=()=>go(cf-1);$('#nx').onclick=()=>go(cf+1);$('#p10').onclick=()=>go(cf-10);$('#n10').onclick=()=>go(cf+10);
+$('#tl').oninput=e=>go(+e.target.value);
+$('#fr').onchange=e=>go(+e.target.value);
+$('#fit').onclick=fit;
+$('#sp').onclick=()=>{spd=SPD[(SPD.indexOf(spd)+1)%SPD.length];$('#sp').textContent=spd.toFixed(1)+'x';v.playbackRate=spd};
+const af=()=>Object.keys(P.ann[cur]||{}).filter(k=>P.ann[cur][k].length).map(Number).sort((a,b)=>a-b);
+$('#pa').onclick=()=>{const f=af().filter(x=>x<cf).pop();f==null?toast('Nenhum frame anotado antes'):go(f)};
+$('#na').onclick=()=>{const f=af().find(x=>x>cf);f==null?toast('Nenhum frame anotado depois'):go(f)};
+$('#fps').onchange=e=>{const f=+e.target.value;if(!cur||!(f>0&&f<=240))return;fps=f;P.media[cur].fps=f;if(isV()&&W)total=Math.max(1,Math.floor(v.duration*fps));$('#tl').max=total-1;go(Math.min(cf,total-1))};
+$('#mn').onclick=()=>$('#dr').classList.add('open');$('#cl').onclick=()=>$('#dr').classList.remove('open');
+/* ---------- salvar / backup ---------- */
+const data=()=>({project_name:P.name,project_media:Object.fromEntries(Object.keys(P.media).map(k=>[k,k])),project_annotations:P.ann,classes:CL,media_info:P.media});
+function autosave(){try{localStorage.setItem('yolo_auto',JSON.stringify({t:Date.now(),d:data()}))}catch(e){}}
+function dirty(){clearTimeout(tm);tm=setTimeout(autosave,1500)}
+setInterval(autosave,30000);document.addEventListener('visibilitychange',()=>{if(document.hidden)autosave()});
+$('#pn').oninput=e=>P.name=e.target.value.trim()||'dataset';
+const NAT=()=>{const C=window.Capacitor;return C&&C.isNativePlatform&&C.isNativePlatform()};
+async function dlf(blob,name){if(NAT()){try{const d=await new Promise(r=>{const f=new FileReader;f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(blob)});await Capacitor.Plugins.Filesystem.writeFile({path:name,data:d,directory:'DOCUMENTS',recursive:true});toast('Salvo em Documentos/'+name);return}catch(e){toast('Erro ao salvar: '+(e.message||e));return}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+$('#sv').onclick=()=>{autosave();dlf(new Blob([JSON.stringify(data(),null,2)],{type:'application/json'}),'annotations.json');toast('annotations.json salvo')};
+function apply(d){P.name=d.project_name||'dataset';P.media={};P.ann={};const mi=d.media_info||{};
+ for(const n of Object.keys(d.project_media||{}))P.media[n]=mi[n]||{type:/\.(jpe?g|png|bmp|tiff?)$/i.test(n)?'image':'video',fps:30};
+ for(const[n,fr]of Object.entries(d.project_annotations||{})){if(!P.media[n])continue;P.ann[n]={};for(const[k,bs]of Object.entries(fr)){const ok=bs.filter(b=>b.class in CL);if(ok.length)P.ann[n][k]=ok}}
+ if(NAT())for(const k in P.media)if(P.media[k].path)F[k]={u:Capacitor.convertFileSrc(P.media[k].path)};
+ $('#pn').value=P.name;const n=Object.keys(P.media)[0];cur=null;refresh();if(n)open(n);else ui();toast('Projeto carregado. Adicione as mídias para relinkar.')}
+$('#lp').onclick=()=>$('#fj').click();
+$('#fj').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{apply(JSON.parse(await f.text()))}catch(x){toast('JSON inválido')}};
+/* ---------- ZIP (sem compressão) ---------- */
+const CT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc=u=>{let c=-1;for(let i=0;i<u.length;i++)c=CT[(c^u[i])&255]^(c>>>8);return(c^-1)>>>0};
+function zip(files){const enc=new TextEncoder(),parts=[],cd=[];let off=0;
+ for(const f of files){const n=enc.encode(f.n),c=crc(f.d),L=f.d.length,h=new DataView(new ArrayBuffer(30));
+  h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);h.setUint16(12,0x21,true);h.setUint32(14,c,true);h.setUint32(18,L,true);h.setUint32(22,L,true);h.setUint16(26,n.length,true);parts.push(h,n,f.d);
+  const e=new DataView(new ArrayBuffer(46));e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(8,0x800,true);e.setUint16(14,0x21,true);e.setUint32(16,c,true);e.setUint32(20,L,true);e.setUint32(24,L,true);e.setUint16(28,n.length,true);e.setUint32(42,off,true);cd.push(e,n);off+=30+n.length+L}
+ let cs=0;cd.forEach(x=>cs+=x.byteLength);const z=new DataView(new ArrayBuffer(22));z.setUint32(0,0x06054b50,true);z.setUint16(8,files.length,true);z.setUint16(10,files.length,true);z.setUint32(12,cs,true);z.setUint32(16,off,true);
+ return new Blob([...parts,...cd,z],{type:'application/zip'})}
+/* ---------- exportar YOLO ---------- */
+const seekTo=(el,t)=>new Promise(ok=>{if(Math.abs(el.currentTime-t)<1e-3)return ok();const h=()=>{clearTimeout(to);el.removeEventListener('seeked',h);ok()},to=setTimeout(h,4000);el.addEventListener('seeked',h);el.currentTime=t});
+async function getEl(n,vids){if(vids[n])return vids[n];const f=F[n],u=f.u||(f.u=URL.createObjectURL(f.f));let el;
+ if(P.media[n].type=='video'){el=document.createElement('video');el.muted=true;el.playsInline=true;el.preload='auto';await new Promise((ok,er)=>{el.onloadeddata=ok;el.onerror=er;el.src=u})}
+ else{el=new Image;await new Promise((ok,er)=>{el.onload=ok;el.onerror=er;el.src=u})}
+ return vids[n]=el}
+$('#ex').onclick=async()=>{const items=[];
+ for(const[n,fr]of Object.entries(P.ann))if(F[n]&&P.media[n])for(const[k,b]of Object.entries(fr))if(b.length)items.push([n,+k,b]);
+ if(!items.length)return toast('Nada exportável (carregue as mídias que têm anotações)');
+ for(let i=items.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[items[i],items[j]]=[items[j],items[i]]}
+ const N=items.length,a=Math.floor(N*.8),b=Math.floor(N*.9),lab=items.map((it,i)=>[it,i<a?'train':i<b?'val':'test']).sort((x,y)=>x[0][0]<y[0][0]?-1:x[0][0]>y[0][0]?1:x[0][1]-y[0][1]);
+ const root=(P.name.replace(/[^\w-]/g,'_')||'dataset'),enc=new TextEncoder(),E=new Uint8Array(0),files=[],used=new Set(),vids={},cnt={train:0,val:0,test:0};
+ for(const s of['train','val','test'])for(const d of['images','labels'])files.push({n:`${root}/${s}/${d}/`,d:E});
+ pause();$('#ov').style.display='flex';
+ const c=document.createElement('canvas'),x=c.getContext('2d'),cl=q=>Math.max(0,Math.min(1,q)).toFixed(6);let i=0;
+ for(const[[n,fr,bx],s]of lab){$('#msg').textContent=`Exportando ${++i}/${N}...`;
+  try{const el=await getEl(n,vids),vd=P.media[n].type=='video';if(vd)await seekTo(el,(fr+.5)/(P.media[n].fps||30));
+   const w=vd?el.videoWidth:el.naturalWidth,h=vd?el.videoHeight:el.naturalHeight;c.width=w;c.height=h;x.drawImage(el,0,0);
+   const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.95));
+   const base=n.replace(/\.[^.]+$/,'').replace(/[^\w-]/g,'_')+(vd?'_f'+String(fr).padStart(6,'0'):'');let u=base,k=1;while(used.has(u))u=base+'_'+k++;used.add(u);
+   files.push({n:`${root}/${s}/images/${u}.jpg`,d:new Uint8Array(await blob.arrayBuffer())});
+   files.push({n:`${root}/${s}/labels/${u}.txt`,d:enc.encode(bx.map(q=>`${q.class} ${cl((q.x+q.w/2)/w)} ${cl((q.y+q.h/2)/h)} ${cl(q.w/w)} ${cl(q.h/h)}`).join('\n')+'\n')});cnt[s]++}
+  catch(e){console.warn(e)}}
+ const names=Object.values(CL);
+ files.push({n:`${root}/data.yaml`,d:enc.encode(`path: .\ntrain: train/images\nval: val/images\ntest: test/images\nnc: ${names.length}\nnames:\n${names.map(q=>'- '+q).join('\n')}\n`)});
+ files.push({n:`${root}/annotations.json`,d:enc.encode(JSON.stringify(data(),null,2))});
+ files.push({n:`${root}/annotations.autosave.json`,d:enc.encode(localStorage.getItem('yolo_auto')?JSON.stringify(JSON.parse(localStorage.getItem('yolo_auto')).d,null,2):JSON.stringify(data(),null,2))});
+ $('#msg').textContent='Compactando...';await new Promise(r=>setTimeout(r,50));
+ dlf(zip(files),root+'.zip');$('#ov').style.display='none';Object.values(vids).forEach(el=>el.removeAttribute&&el.removeAttribute('src'));
+ toast(`Exportado: train ${cnt.train} · val ${cnt.val} · test ${cnt.test}`)};
+/* ---------- download YouTube (plugin nativo) ---------- */
+$('#yd').onclick=async()=>{const u=$('#yu').value.trim();if(!u)return toast('Cole a URL do YouTube');if(!NAT())return toast('O download só funciona no APK');
+ $('#ys').textContent='Preparando (1ª vez demora)...';const h=await Capacitor.Plugins.YtDl.addListener('progress',e=>$('#ys').textContent='Baixando '+Math.round(e.p)+'%');
+ try{const r=await Capacitor.Plugins.YtDl.download({url:u,height:+$('#yq').value}),n=r.name;F[n]={u:Capacitor.convertFileSrc(r.path)};P.media[n]={type:'video',fps:30,path:r.path};P.ann[n]??={};$('#ys').textContent='✅ '+n;$('#yu').value='';$('#dr').classList.remove('open');dirty();await open(n)}
+ catch(e){$('#ys').textContent='❌ '+(e.message||e)}finally{h.remove()}};
+/* ---------- init ---------- */
+addEventListener('resize',resize);new ResizeObserver(resize).observe($('#wrap'));
+try{const a=JSON.parse(localStorage.getItem('yolo_auto')||'null');if(a&&Object.keys(a.d.project_annotations||{}).length&&confirm('Backup automático de '+new Date(a.t).toLocaleString('pt-BR')+' encontrado. Restaurar?'))apply(a.d)}catch(e){}
+resize();ui();
+</script></body></html>
